@@ -20,7 +20,7 @@ if (nativeApp) {
   if (bootSplash) window.setTimeout(() => bootSplash.classList.add("boot-splash-out"), 30000);
 }
 const apiUrl = nativeApp
-  ? "https://resolve-ai.victorottor.workers.dev/api/investigate"
+  ? "? "https://resolve-ai-andriod.victorottor.workers.dev/api/investigate""
   : new URL("./api/investigate", window.location.href).toString();
 const authView = $("authView");
 const appView = $("appView");
