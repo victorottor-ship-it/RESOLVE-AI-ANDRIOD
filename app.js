@@ -17,10 +17,10 @@ const nativeApp = Boolean(window.Capacitor?.isNativePlatform?.() || window.Capac
 if (nativeApp) {
   document.body.classList.add("native-app");
   const bootSplash = document.getElementById("bootSplash");
-  if (bootSplash) window.setTimeout(() => bootSplash.classList.add("boot-splash-out"), 30000);
+  if (bootSplash) window.setTimeout(() => bootSplash.classList.add("boot-splash-out"), 5000);
 }
 const apiUrl = nativeApp
-  ? "? "https://resolve-ai-andriod.victorottor.workers.dev/api/investigate""
+  ? "https://resolve-ai-andriod.victorottor.workers.dev/api/investigate"
   : new URL("./api/investigate", window.location.href).toString();
 const authView = $("authView");
 const appView = $("appView");
