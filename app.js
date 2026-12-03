@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, sendPasswordResetEmail, signOut, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, sendPasswordResetEmail, signOut, setPersistence, browserLocalPersistence, indexedDBLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import { getFirestore, collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, doc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 // Firebase web-app config belongs here. It is not the Gemini API key.
@@ -223,9 +223,20 @@ if (!configReady()) {
     auth = getAuth(firebaseApp);
     db = getFirestore(firebaseApp);
 
-    // Keep the Firebase session in persistent device storage. The user stays
-    // signed in across app/browser restarts until they explicitly sign out.
-    authReady = setPersistence(auth, browserLocalPersistence)
+    // Hide sign-in while Firebase restores the saved session.
+    // Firebase persists its refresh-token session; the app never stores passwords.
+    authView.classList.add("hidden");
+    appView.classList.add("hidden");
+    const persistSession = async () => {
+      try {
+        await setPersistence(auth, nativeApp ? indexedDBLocalPersistence : browserLocalPersistence);
+      } catch (persistenceError) {
+        // Some Android WebViews have IndexedDB quirks; durable local storage is fallback.
+        if (!nativeApp) throw persistenceError;
+        await setPersistence(auth, browserLocalPersistence);
+      }
+    };
+    authReady = persistSession()
       .then(() => {
         onAuthStateChanged(
           auth,
