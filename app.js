@@ -20,7 +20,7 @@ if (nativeApp) {
   if (bootSplash) window.setTimeout(() => bootSplash.classList.add("boot-splash-out"), 5000);
 }
 const apiUrl = nativeApp
-  ? "https://resolve-ai-andriod.victorottor.workers.dev/api/investigate"
+  ? "https://resolve-ai.victorottor.workers.dev/api/investigate"
   : new URL("./api/investigate", window.location.href).toString();
 const authView = $("authView");
 const appView = $("appView");
@@ -310,14 +310,20 @@ $("analyse").addEventListener("click", async () => {
 function renderReport(data) {
   const root = $("resultBody");
   root.replaceChildren();
-  const sections = [
-    ["Problem framing", data.framing],
-    ["Possible root causes", data.causes],
-    ["Recommended approach", data.approach],
-    ["Action plan", data.actions],
-    ["Progress measures", data.measure]
-  ];
+  // The Worker currently returns Gemini's answer in { result: "..." }.
+  // Also accept a structured response if the API evolves later.
+  const plainAnswer = typeof data.result === "string" ? data.result.trim() : "";
+  const sections = plainAnswer && !data.framing && !data.approach && !data.actions
+    ? [["AI response", plainAnswer]]
+    : [
+        ["Problem framing", data.framing],
+        ["Possible root causes", data.causes],
+        ["Recommended approach", data.approach],
+        ["Action plan", data.actions],
+        ["Progress measures", data.measure]
+      ];
   for (const [title, value] of sections) {
+    if (value == null || value === "" || (Array.isArray(value) && !value.length)) continue;
     const block = document.createElement("section");
     block.className = "result-block";
     const heading = document.createElement("h3");
@@ -333,12 +339,13 @@ function renderReport(data) {
       block.append(list);
     } else {
       const paragraph = document.createElement("p");
-      paragraph.textContent = value || "Not provided.";
+      paragraph.textContent = String(value);
+      paragraph.style.whiteSpace = "pre-wrap";
       block.append(paragraph);
     }
     root.append(block);
   }
-  $("resultTitle").textContent = data.title || "Resolution brief";
+  $("resultTitle").textContent = data.title || "RESOLVE AI response";
   return sections.map(([title, value]) => `${title}: ${Array.isArray(value) ? value.join("; ") : value || ""}`).join("\n\n");
 }
 
