@@ -1,0 +1,37 @@
+name: Publish RESOLVE AI OTA bundle
+
+"on":
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install and bundle web app
+        run: |
+          npm install --no-audit --no-fund
+          mkdir -p www/icons
+          cp index.html style.css app.js ota.js manifest.webmanifest sw.js www/
+          cp icon.svg www/icons/icon.svg
+          npm run web:build
+      - name: Package OTA web assets
+        run: |
+          cd www
+          zip -qr ../resolve-ai-bundle.zip .
+      - name: Publish versioned bundle release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ota-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
+          gh release create "$TAG" resolve-ai-bundle.zip \
+            --title "RESOLVE AI OTA ${GITHUB_RUN_NUMBER}" \
+            --notes "Web assets only. Compatible native shell required."
