@@ -119,8 +119,13 @@
           <div class="attachment-tools">
             <button id="attachImage" class="attach-button" type="button" aria-label="Attach a picture" title="Add a picture">＋ <span>Picture</span></button>
             <input id="imageInput" class="hidden" type="file" accept="image/jpeg,image/png,image/webp,image/*" aria-label="Choose a picture">
-            <span class="attachment-hint">Attach a picture for RESOLVE AI to inspect</span>
+            <select id="imageMode" class="image-mode" aria-label="Picture action">
+              <option value="analyze">Ask about picture</option>
+              <option value="edit">Edit / redesign</option>
+              <option value="create">Create picture</option>
+            </select>
           </div>
+          <p class="attachment-hint image-mode-hint">Attach a picture to identify it, read it, or ask questions about it.</p>
           <div id="imagePreview" class="image-preview hidden" aria-live="polite">
             <img id="imagePreviewPhoto" alt="Selected picture preview">
             <div class="image-preview-info"><b id="imagePreviewName">Picture attached</b><small>Ready to send with your question</small></div>
