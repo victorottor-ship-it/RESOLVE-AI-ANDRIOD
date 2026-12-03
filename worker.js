@@ -66,7 +66,9 @@ export default {
       return json(request, { status: "ok", service: "RESOLVE AI", aiConfigured: Boolean(env.AI) });
     if (url.pathname === "/ota/latest" && request.method === "GET") {
       try {
-        const releaseResponse = await fetch("https://api.github.com/repos/victorottor-ship-it/RESOLVE-AI-ANDRIOD/releases/latest", {
+        // Find the newest actual OTA package, not merely GitHub's latest release
+        // (APK/notes releases may not contain the web bundle).
+        const releaseResponse = await fetch("https://api.github.com/repos/victorottor-ship-it/RESOLVE-AI-ANDRIOD/releases?per_page=50", {
           headers: {
             "Accept": "application/vnd.github+json",
             "User-Agent": "RESOLVE-AI-OTA",
@@ -74,9 +76,13 @@ export default {
           }
         });
         if (!releaseResponse.ok) return json(request, { error: "OTA release feed is temporarily unavailable." }, 503);
-        const release = await releaseResponse.json();
-        const asset = (release.assets || []).find(item => item.name === "resolve-ai-bundle.zip");
-        if (!asset || !release.tag_name) return json(request, { error: "No published OTA bundle is available yet." }, 404);
+        const releases = await releaseResponse.json();
+        const release = (Array.isArray(releases) ? releases : [])
+          .filter(item => !item.draft && !item.prerelease && item.tag_name &&
+            (item.assets || []).some(asset => asset.name === "resolve-ai-bundle.zip"))
+          .sort((a, b) => Date.parse(b.published_at || b.created_at || 0) - Date.parse(a.published_at || a.created_at || 0))[0];
+        const asset = release?.assets?.find(item => item.name === "resolve-ai-bundle.zip");
+        if (!asset || !release.tag_name || !asset.browser_download_url) return json(request, { error: "No published OTA bundle is available yet." }, 404);
         return new Response(JSON.stringify({
           bundleId: release.tag_name,
           url: asset.browser_download_url,
@@ -85,7 +91,7 @@ export default {
           headers: {
             ...cors(request),
             "Content-Type": "application/json; charset=utf-8",
-            "Cache-Control": "public, max-age=60"
+            "Cache-Control": "no-store, no-cache, must-revalidate"
           }
         });
       } catch (error) {
