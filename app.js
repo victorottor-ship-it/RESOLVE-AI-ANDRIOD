@@ -13,6 +13,58 @@ const firebaseConfig = {
 };
 
 const $ = id => document.getElementById(id);
+
+/* Picture attachments: shrink locally before upload for mobile connections. */
+let selectedImageData = "";
+let selectedImageName = "";
+const imageInput = $("imageInput");
+$("attachImage")?.addEventListener("click", () => imageInput?.click());
+$("removeImage")?.addEventListener("click", clearSelectedImage);
+function clearSelectedImage() {
+  selectedImageData = ""; selectedImageName = "";
+  if (imageInput) imageInput.value = "";
+  $("imagePreview")?.classList.add("hidden");
+  if ($("imagePreviewPhoto")) $("imagePreviewPhoto").removeAttribute("src");
+}
+function compressImageFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith("image/")) return reject(new Error("Choose an image file."));
+    if (file.size > 12 * 1024 * 1024) return reject(new Error("Choose a picture smaller than 12 MB."));
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read this picture."));
+    reader.onload = () => {
+      const picture = new Image();
+      picture.onerror = () => reject(new Error("This image format is not supported. Try JPG or PNG."));
+      picture.onload = () => {
+        const scale = Math.min(1, 1280 / Math.max(picture.naturalWidth, picture.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(picture.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(picture.naturalHeight * scale));
+        canvas.getContext("2d").drawImage(picture, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.78));
+      };
+      picture.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+imageInput?.addEventListener("change", async () => {
+  const file = imageInput.files?.[0];
+  if (!file) return;
+  showMessage("appMessage", "Preparing your picture…");
+  try {
+    selectedImageData = await compressImageFile(file);
+    selectedImageName = file.name.slice(0, 120);
+    $("imagePreviewPhoto").src = selectedImageData;
+    $("imagePreviewName").textContent = selectedImageName || "Picture attached";
+    $("imagePreview").classList.remove("hidden");
+    showMessage("appMessage", "Picture attached. Add a question or send it for analysis.");
+  } catch (error) {
+    clearSelectedImage();
+    showMessage("appMessage", error.message || "Could not attach that picture.", true);
+  }
+});
+
 const nativeApp = Boolean(window.Capacitor?.isNativePlatform?.() || window.Capacitor?.getPlatform?.() === "android");
 if (nativeApp) {
   document.body.classList.add("native-app");
@@ -232,9 +284,12 @@ $("analyse").addEventListener("click", async () => {
     return;
   }
   const problemField = $("problem");
-  const problem = problemField.value.trim();
-  if (!problem || (!currentCaseId && problem.length < 20)) {
-    showMessage("appMessage", currentCaseId ? "Type your follow-up question first." : "Please describe the situation in at least 20 characters.", true);
+  let problem = problemField.value.trim();
+  const submittedImage = selectedImageData;
+  const submittedImageName = selectedImageName;
+  if (!problem && submittedImage) problem = "Please inspect the attached picture and explain what you can determine.";
+  if ((!problem && !submittedImage) || (!submittedImage && !currentCaseId && problem.length < 20)) {
+    showMessage("appMessage", currentCaseId ? "Type a follow-up or attach a picture first." : "Describe the problem in at least 20 characters, or attach a picture.", true);
     return;
   }
   const button = $("analyse");
@@ -256,7 +311,7 @@ $("analyse").addEventListener("click", async () => {
         mode: "cors",
         cache: "no-store",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-        body: JSON.stringify({ problem: contextualProblem, category: $("category").value, priority: $("priority").value })
+        body: JSON.stringify({ problem: contextualProblem, category: $("category").value, priority: $("priority").value, image: submittedImage || undefined })
       });
     } catch (networkError) {
       console.error("RESOLVE AI Worker network request failed:", networkError);
@@ -280,7 +335,7 @@ $("analyse").addEventListener("click", async () => {
     const assistantText = JSON.stringify(data);
     const newMessages = [
       ...currentMessages,
-      { role: "user", content: problem, createdAt: new Date().toISOString() },
+      { role: "user", content: problem + (submittedImage ? `\n\n📷 Picture attached: ${submittedImageName || "image"}` : ""), createdAt: new Date().toISOString() },
       { role: "assistant", content: assistantText, createdAt: new Date().toISOString() }
     ].slice(-40);
     const caseCollection = collection(db, "users", auth.currentUser.uid, "cases");
@@ -307,6 +362,7 @@ $("analyse").addEventListener("click", async () => {
       currentCaseId = saved.id;
     }
     currentMessages = newMessages;
+    if (submittedImage && selectedImageData === submittedImage) clearSelectedImage();
     if (problemField.value.trim() === problem) {
       problemField.value = "";
       if ($("charCount")) $("charCount").textContent = "0 / 8,000";
