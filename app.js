@@ -233,8 +233,8 @@ $("analyse").addEventListener("click", async () => {
   }
   const problemField = $("problem");
   const problem = problemField.value.trim();
-  if (problem.length < 20) {
-    showMessage("appMessage", "Please describe the situation in at least 20 characters.", true);
+  if (!problem || (!currentCaseId && problem.length < 20)) {
+    showMessage("appMessage", currentCaseId ? "Type your follow-up question first." : "Please describe the situation in at least 20 characters.", true);
     return;
   }
   const button = $("analyse");
