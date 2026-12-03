@@ -271,6 +271,12 @@ $("analyse").addEventListener("click", async () => {
     $("result").classList.remove("hidden");
     $("result").scrollIntoView({ behavior: "smooth", block: "start" });
 
+    // Ready as soon as the AI answer arrives; history saving must not block
+    // the composer when Firestore is slow or temporarily offline.
+    button.disabled = false;
+    button.querySelector("span").textContent = "Send follow-up";
+    showMessage("appMessage", "Answer complete. RESOLVE AI is ready for your next question.");
+
     const assistantText = JSON.stringify(data);
     const newMessages = [
       ...currentMessages,
