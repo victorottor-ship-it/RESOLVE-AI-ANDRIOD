@@ -326,7 +326,6 @@ $("analyse").addEventListener("click", async () => {
   if (!problem && submittedImage && imageMode === "analyze") problem = "Please inspect the attached picture and explain what you can determine.";
   if (!problem && imageMode === "edit" && submittedImage) problem = "Redesign this picture in a polished, high-quality style while preserving its main subject.";
   if ((!problem && !submittedImage) || (imageMode === "edit" && !submittedImage) ||
-      (imageMode === "create" && problem.length < 8) ||
       false) {
     showMessage("appMessage", imageMode === "edit" ? "Attach a picture to edit, then describe the changes." : imageMode === "create" ? "Describe the picture you want to create." : "Enter your request or attach a picture.", true);
     return;
