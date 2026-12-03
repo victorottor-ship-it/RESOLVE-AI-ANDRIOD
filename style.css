@@ -154,3 +154,15 @@ html.native-launch body .boot-splash{position:fixed;inset:0;z-index:9999;display
 .generated-image-figure figcaption{color:#b6d3e6;font-size:12px}
 .image-download{justify-self:start}
 @media(max-width:620px){.image-mode{flex:1;min-width:145px;font-size:10px}.image-mode-hint{font-size:9px}}
+
+
+/* Attachment menu and selected local documents. */
+.attachment-tools{position:relative}
+.attach-menu{position:absolute;z-index:25;left:0;top:calc(100% + 7px);display:flex;gap:7px;padding:7px;border:1px solid #3a5c75;border-radius:13px;background:#10263a;box-shadow:0 12px 30px #0008}
+.attach-menu.hidden{display:none}
+.attach-menu button{padding:9px 12px;border:1px solid #34536a;border-radius:9px;background:#142f48;color:#d8f5f1;font:600 11px 'DM Sans',sans-serif;white-space:nowrap}
+.file-preview{margin:9px 0 13px;padding:10px;border:1px solid #36566f;border-radius:13px;background:#0b1d2e}
+.file-preview-list{display:grid;gap:7px}
+.file-chip{display:flex;align-items:center;gap:10px;min-width:0;color:#dceaf5;font-size:11px}
+.file-chip span{flex:1;min-width:0;overflow-wrap:anywhere}
+.clear-files{margin-top:8px;padding:5px 0;border:0;background:transparent;color:#9cc9d8;font:600 10px 'DM Sans',sans-serif}
