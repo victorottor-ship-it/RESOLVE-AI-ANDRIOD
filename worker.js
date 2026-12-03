@@ -106,10 +106,10 @@ export default {
       const body = await request.json();
 
       if (url.pathname === "/api/image") {
-        const prompt = String(body.prompt || "").trim().slice(0, 2000);
+        const prompt = String(body.prompt || "").trim();
         const mode = body.mode === "edit" ? "edit" : "create";
         const image = typeof body.image === "string" ? body.image : "";
-        if (prompt.length < 8) return json(request, { error: "Describe the image or changes you want (at least 8 characters)." }, 400);
+        if (!prompt) return json(request, { error: "Describe the image or changes you want." }, 400);
         if (mode === "edit" && !image) return json(request, { error: "Attach a picture first, then describe how you want it changed." }, 400);
         if (image && (image.length > 1700000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(image))) {
           return json(request, { error: "The reference picture is too large or unsupported. Please select it again." }, 413);
@@ -146,8 +146,7 @@ export default {
       }
 
       const problem = String(body.problem || "").trim();
-      if (problem.length < 20) return json(request, { error: "Please provide a more detailed problem (at least 20 characters)." }, 400);
-      if (problem.length > 15000) return json(request, { error: "Problem is too long. Please shorten it." }, 400);
+      if (!problem) return json(request, { error: "Enter your request." }, 400);
 
       const category = String(body.category || "General").slice(0, 80);
       const priority = String(body.priority || "Normal").slice(0, 30);
