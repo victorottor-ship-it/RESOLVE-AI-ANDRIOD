@@ -20,6 +20,47 @@ function json(request, data, status = 200) {
     headers: { ...cors(request), "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
   });
 }
+
+// Retrieve concise public-web context for time-sensitive questions. Search and API
+// failures are non-fatal: the assistant still answers with a clear limitation.
+function decodeHtml(value) {
+  return value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#([0-9]+);/g, (_, n) => String.fromCharCode(Number(n)));
+}
+async function getLiveContext(question) {
+  const q = String(question || "");
+  const context = [];
+  const wantsCurrent = /\b(current|currently|latest|today|right now|this week|recent|live|exchange rate|currency rate|price today|news|weather|202[6-9])\b/i.test(q);
+  if (!wantsCurrent) return "";
+  if (/\b(exchange rate|currency|USD|dollar|naira|NGN)\b/i.test(q)) {
+    try {
+      const response = await fetch("https://open.er-api.com/v6/latest/USD", { signal: AbortSignal.timeout(6500) });
+      if (response.ok) {
+        const data = await response.json();
+        const rate = data?.rates?.NGN;
+        if (Number.isFinite(rate)) context.push("LIVE USD/NGN exchange-rate feed (open.er-api.com): 1 USD = " + rate + " NGN. Last updated: " + (data.time_last_update_utc || "timestamp not supplied") + ". This is a reference rate, not necessarily a bank/parallel-market quote.");
+      }
+    } catch (e) { console.warn("Live currency lookup unavailable:", e?.message); }
+  }
+  try {
+    const searchUrl = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(q.slice(0, 450));
+    const response = await fetch(searchUrl, {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; RESOLVE-AI/1.0)", "Accept": "text/html" },
+      signal: AbortSignal.timeout(7500)
+    });
+    if (response.ok) {
+      const html = await response.text();
+      const matches = [...html.matchAll(/<a[^>]*class="result__a"[^>]*>([\s\S]*?)<\/a>[\s\S]*?(?:<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>|<td[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/td>)/gi)].slice(0, 4);
+      const items = matches.map(m => {
+        const title = decodeHtml(m[1].replace(/<[^>]+>/g, "")).trim();
+        const snippet = decodeHtml((m[2] || m[3] || "").replace(/<[^>]+>/g, "")).trim();
+        return title && snippet ? "- " + title + ": " + snippet.slice(0, 650) : "";
+      }).filter(Boolean);
+      if (items.length) context.push("Public web search results (verify dates and source reliability):\n" + items.join("\n"));
+    }
+  } catch (e) { console.warn("Web search lookup unavailable:", e?.message); }
+  return context.length ? "\n\nLIVE / WEB RETRIEVED CONTEXT (use it, cite source names/URLs in prose; distinguish retrieved facts from estimates):\n" + context.join("\n") : "";
+}
+
 function decodeBase64Url(value) {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
   const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
@@ -156,13 +197,14 @@ export default {
 
       const category = String(body.category || "General").slice(0, 80);
       const priority = String(body.priority || "Normal").slice(0, 30);
-      const prompt = `You are RESOLVE AI, a helpful, accurate problem-solving assistant. Respond in a clear, structured format with headings: Understanding, Analysis, Recommended approach, Action plan, and What to check next. Be specific, explain uncertainty, and do not invent facts.
+      const liveContext = await getLiveContext(problem);
+      const prompt = `You are RESOLVE AI, a helpful, accurate problem-solving assistant with live public-web retrieval when available. Use retrieved information for current questions, check timestamps, identify source names and links when provided, and never claim retrieval succeeded if context is empty. State the exact current date as ${new Date().toISOString().slice(0, 10)}; do not assume a future date. Respond clearly with headings appropriate to the question. Be specific, explain uncertainty, and do not invent facts.
 
 Category: ${category}
 Priority: ${priority}
 
 User's problem:
-${problem}`;
+${problem}${liveContext}`;
 
       const image = typeof body.image === "string" ? body.image : "";
       let generated;
@@ -176,7 +218,7 @@ ${problem}`;
           image,
           question: prompt,
           reasoning: true,
-          max_tokens: 1400,
+          max_tokens: 3000,
           stream: false,
           temperature: 0.2
         });
@@ -186,7 +228,7 @@ ${problem}`;
             { role: "system", content: "You are RESOLVE AI. Give useful, safe, evidence-aware answers. Do not claim to have performed actions you have not performed." },
             { role: "user", content: prompt }
           ],
-          max_tokens: 1400,
+          max_tokens: 3000,
           temperature: 0.55
         });
       }
