@@ -311,8 +311,11 @@ $("analyse").addEventListener("click", async () => {
       if ($("workspaceSubtitle")) $("workspaceSubtitle").textContent = "Continue this conversation below. Your history is saved to your account.";
     }
     $("analyse").querySelector("span").textContent = "Send follow-up";
-    await loadHistory();
-    showMessage("appMessage", "Investigation saved to your conversation history.");
+    // The answer is complete: return the composer to Ready without waiting for
+    // the history drawer to refresh. History refresh is non-blocking.
+    button.disabled = false;
+    showMessage("appMessage", "Answer complete. RESOLVE AI is ready for your next question.");
+    loadHistory().catch(error => console.warn("History refresh after answer:", error));
   } catch (error) {
     showMessage("appMessage", friendlyError(error), true);
   } finally {
