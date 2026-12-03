@@ -231,7 +231,8 @@ $("analyse").addEventListener("click", async () => {
     showMessage("appMessage", "Sign in after Firebase has been configured.", true);
     return;
   }
-  const problem = $("problem").value.trim();
+  const problemField = $("problem");
+  const problem = problemField.value.trim();
   if (problem.length < 20) {
     showMessage("appMessage", "Please describe the situation in at least 20 characters.", true);
     return;
@@ -239,9 +240,9 @@ $("analyse").addEventListener("click", async () => {
   const button = $("analyse");
   button.disabled = true;
   button.querySelector("span").textContent = "Investigating…";
-  showMessage("appMessage", "Preparing your investigation securely…");
+  showMessage("appMessage", "RESOLVE AI is investigating. You can type your next question now; send it when this answer finishes.");
   try {
-    const priorContext = nativeApp && currentCaseId && currentMessages.length
+    const priorContext = currentCaseId && currentMessages.length
       ? currentMessages.slice(-12).map(m => `${m.role === "assistant" ? "RESOLVE AI" : "USER"}: ${m.content}`).join("\n\n")
       : "";
     const contextualProblem = priorContext
@@ -266,7 +267,7 @@ $("analyse").addEventListener("click", async () => {
       { role: "assistant", content: assistantText, createdAt: new Date().toISOString() }
     ].slice(-40);
     const caseCollection = collection(db, "users", auth.currentUser.uid, "cases");
-    if (nativeApp && currentCaseId) {
+    if (currentCaseId) {
       await updateDoc(doc(db, "users", auth.currentUser.uid, "cases", currentCaseId), {
         messages: newMessages,
         result: data,
@@ -286,22 +287,26 @@ $("analyse").addEventListener("click", async () => {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       });
-      if (nativeApp) currentCaseId = saved.id;
+      currentCaseId = saved.id;
     }
     currentMessages = newMessages;
+    if (problemField.value.trim() === problem) {
+      problemField.value = "";
+      if ($("charCount")) $("charCount").textContent = "0 / 8,000";
+    }
     if (nativeApp) renderConversationThread();
     if (nativeApp) {
       if ($("workspaceTitle")) $("workspaceTitle").textContent = data.title || "Investigation";
       if ($("workspaceSubtitle")) $("workspaceSubtitle").textContent = "Continue this conversation below. Your history is saved to your account.";
-      $("analyse").querySelector("span").textContent = "Send follow-up";
     }
+    $("analyse").querySelector("span").textContent = "Send follow-up";
     await loadHistory();
     showMessage("appMessage", "Investigation saved to your conversation history.");
   } catch (error) {
     showMessage("appMessage", friendlyError(error), true);
   } finally {
     button.disabled = false;
-    button.querySelector("span").textContent = nativeApp && currentCaseId ? "Send follow-up" : "Investigate problem";
+    button.querySelector("span").textContent = currentCaseId ? "Send follow-up" : "Investigate problem";
   }
 });
 
