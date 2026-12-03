@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, sendPasswordResetEmail, signOut, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import { getFirestore, collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, doc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 // Firebase web-app config belongs here. It is not the Gemini API key.
@@ -194,6 +194,7 @@ const authView = $("authView");
 const appView = $("appView");
 let auth;
 let db;
+let authReady = Promise.resolve();
 let signup = false;
 let currentReport = "";
 let currentCaseId = null;
@@ -221,21 +222,31 @@ if (!configReady()) {
     const firebaseApp = initializeApp(firebaseConfig);
     auth = getAuth(firebaseApp);
     db = getFirestore(firebaseApp);
-    onAuthStateChanged(
-      auth,
-      user => {
-        authView.classList.toggle("hidden", Boolean(user));
-        appView.classList.toggle("hidden", !user);
-        if (user) {
-          refreshProfile(user);
-          loadHistory().catch(error => showMessage("appMessage", friendlyError(error), true));
-        } else {
-          currentCaseId = null; currentMessages = [];
-          refreshProfile(null);
-        }
-      },
-      error => showMessage("authMessage", friendlyError(error), true)
-    );
+
+    // Keep the Firebase session in persistent device storage. The user stays
+    // signed in across app/browser restarts until they explicitly sign out.
+    authReady = setPersistence(auth, browserLocalPersistence)
+      .then(() => {
+        onAuthStateChanged(
+          auth,
+          user => {
+            authView.classList.toggle("hidden", Boolean(user));
+            appView.classList.toggle("hidden", !user);
+            if (user) {
+              refreshProfile(user);
+              loadHistory().catch(error => showMessage("appMessage", friendlyError(error), true));
+            } else {
+              currentCaseId = null; currentMessages = [];
+              refreshProfile(null);
+            }
+          },
+          error => showMessage("authMessage", friendlyError(error), true)
+        );
+      })
+      .catch(error => {
+        showMessage("authMessage", "Could not keep your login on this device. Check storage permissions and reopen the app. " + friendlyError(error), true);
+        throw error;
+      });
   } catch (error) {
     showMessage("authMessage", friendlyError(error), true);
   }
@@ -297,6 +308,11 @@ $("authForm").addEventListener("submit", async event => {
   event.preventDefault();
   if (!auth) {
     showMessage("authMessage", "Firebase is not configured yet. Complete the setup instructions first.", true);
+    return;
+  }
+  try {
+    await authReady;
+  } catch {
     return;
   }
   const email = $("email").value.trim();
