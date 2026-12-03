@@ -65,6 +65,23 @@ imageInput?.addEventListener("change", async () => {
   }
 });
 
+function updateImageModeUI() {
+  const mode = $("imageMode")?.value || "analyze";
+  const buttonText = mode === "analyze" ? (currentCaseId ? "Send follow-up" : "Investigate problem") : mode === "edit" ? "Redesign picture" : "Create picture";
+  $("analyse").querySelector("span").textContent = buttonText;
+  $("problem").placeholder = mode === "analyze"
+    ? "Ask a question, describe a problem, or explain what you want to understand from the picture."
+    : mode === "edit"
+      ? "Describe the changes you want: style, background, colours, composition, or improvements."
+      : "Describe the picture you want RESOLVE AI to create.";
+  $("imageModeHint") && ($("imageModeHint").textContent = mode === "analyze"
+    ? "Attach a picture to identify it, read it, or ask questions about it."
+    : mode === "edit"
+      ? "Attach a picture, then describe how you want RESOLVE AI to edit or redesign it."
+      : "Describe a new picture. You may attach a reference image to guide the result.");
+}
+$("imageMode")?.addEventListener("change", updateImageModeUI);
+
 const nativeApp = Boolean(window.Capacitor?.isNativePlatform?.() || window.Capacitor?.getPlatform?.() === "android");
 if (nativeApp) {
   document.body.classList.add("native-app");
@@ -355,7 +372,7 @@ $("analyse").addEventListener("click", async () => {
     // the composer when Firestore is slow or temporarily offline.
     button.disabled = false;
     button.querySelector("span").textContent = "Send follow-up";
-    showMessage("appMessage", "Answer complete. RESOLVE AI is ready for your next question.");
+    showMessage("appMessage", imageMode === "analyze" ? "Answer complete. RESOLVE AI is ready for your next question." : "Picture ready. RESOLVE AI is ready for another image request.");
 
     const historyData = data.image ? { ...data, image: "[Generated image shown in this session; image file is not stored in chat history]" } : data;
     const assistantText = JSON.stringify(historyData);
@@ -402,7 +419,7 @@ $("analyse").addEventListener("click", async () => {
     // The answer is complete: return the composer to Ready without waiting for
     // the history drawer to refresh. History refresh is non-blocking.
     button.disabled = false;
-    showMessage("appMessage", "Answer complete. RESOLVE AI is ready for your next question.");
+    showMessage("appMessage", imageMode === "analyze" ? "Answer complete. RESOLVE AI is ready for your next question." : "Picture ready. RESOLVE AI is ready for another image request.");
     loadHistory().catch(error => console.warn("History refresh after answer:", error));
   } catch (error) {
     showMessage("appMessage", friendlyError(error), true);
@@ -615,6 +632,7 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
   });
 }
 
+updateImageModeUI();
 const problemBox = $("problem");
 if (problemBox) {
   problemBox.addEventListener("input", () => {
