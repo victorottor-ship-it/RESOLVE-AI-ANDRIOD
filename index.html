@@ -116,6 +116,16 @@
           <div class="panel-heading"><div><span class="step-label">START AN INVESTIGATION</span><h2>Describe the problem</h2></div><span class="panel-symbol">✳</span></div>
           <label for="problem">What is happening?</label>
           <textarea id="problem" rows="7" maxlength="8000" placeholder="Explain what is happening, what you have already tried, and what outcome you want. Include relevant facts, but leave out passwords and sensitive personal information."></textarea>
+          <div class="attachment-tools">
+            <button id="attachImage" class="attach-button" type="button" aria-label="Attach a picture" title="Add a picture">＋ <span>Picture</span></button>
+            <input id="imageInput" class="hidden" type="file" accept="image/jpeg,image/png,image/webp,image/*" aria-label="Choose a picture">
+            <span class="attachment-hint">Attach a picture for RESOLVE AI to inspect</span>
+          </div>
+          <div id="imagePreview" class="image-preview hidden" aria-live="polite">
+            <img id="imagePreviewPhoto" alt="Selected picture preview">
+            <div class="image-preview-info"><b id="imagePreviewName">Picture attached</b><small>Ready to send with your question</small></div>
+            <button id="removeImage" class="remove-image" type="button" aria-label="Remove picture">×</button>
+          </div>
           <div class="input-foot"><span>Be specific. More useful context leads to a more useful plan.</span><span id="charCount">0 / 8,000</span></div>
           <div class="form-controls">
             <div class="field"><label for="category">Category</label><select id="category"><option>Auto-detect</option><option>Business</option><option>Education</option><option>Career</option><option>Technology</option><option>Personal productivity</option><option>Customer service</option><option>Other</option></select></div>
