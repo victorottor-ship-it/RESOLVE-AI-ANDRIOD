@@ -189,7 +189,7 @@ $("newConversation")?.addEventListener("click", () => {
   if ($("workspaceTitle")) $("workspaceTitle").textContent = "What needs resolving?";
   if ($("workspaceSubtitle")) $("workspaceSubtitle").textContent = "Start a new conversation. Your previous chats remain in History.";
   $("analyse").querySelector("span").textContent = "Investigate problem";
-  $("charCount").textContent = "0 / 8,000";
+  $("charCount").textContent = "0 characters";
   closeHistoryDrawer();
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
@@ -327,8 +327,8 @@ $("analyse").addEventListener("click", async () => {
   if (!problem && imageMode === "edit" && submittedImage) problem = "Redesign this picture in a polished, high-quality style while preserving its main subject.";
   if ((!problem && !submittedImage) || (imageMode === "edit" && !submittedImage) ||
       (imageMode === "create" && problem.length < 8) ||
-      (imageMode === "analyze" && !submittedImage && !currentCaseId && problem.length < 20)) {
-    showMessage("appMessage", imageMode === "edit" ? "Attach a picture to edit, then describe the changes." : imageMode === "create" ? "Describe the picture you want to create." : "Ask a question or attach a picture; new investigations need at least 20 characters.", true);
+      false) {
+    showMessage("appMessage", imageMode === "edit" ? "Attach a picture to edit, then describe the changes." : imageMode === "create" ? "Describe the picture you want to create." : "Enter your request or attach a picture.", true);
     return;
   }
   const button = $("analyse");
@@ -340,7 +340,7 @@ $("analyse").addEventListener("click", async () => {
       ? currentMessages.slice(-12).map(m => `${m.role === "assistant" ? "RESOLVE AI" : "USER"}: ${m.content}`).join("\n\n")
       : "";
     const contextualProblem = priorContext
-      ? `Continue this investigation using the conversation context below. Treat earlier AI output as suggestions, not verified facts.\n\n${priorContext}\n\nUSER FOLLOW-UP: ${problem}`.slice(-7800)
+      ? `Continue this investigation using the conversation context below. Treat earlier AI output as suggestions, not verified facts.\n\n${priorContext}\n\nUSER FOLLOW-UP: ${problem}`
       : problem;
     const token = await auth.currentUser.getIdToken();
     let response;
@@ -408,7 +408,7 @@ $("analyse").addEventListener("click", async () => {
     if (submittedImage && selectedImageData === submittedImage) clearSelectedImage();
     if (problemField.value.trim() === problem) {
       problemField.value = "";
-      if ($("charCount")) $("charCount").textContent = "0 / 8,000";
+      if ($("charCount")) $("charCount").textContent = "0 characters";
     }
     if (nativeApp) renderConversationThread();
     if (nativeApp) {
@@ -619,7 +619,7 @@ function openConversation(value) {
   if ($("workspaceSubtitle")) $("workspaceSubtitle").textContent = "Conversation restored. Add a follow-up to continue this investigation.";
   $("analyse").querySelector("span").textContent = "Send follow-up";
   $("problem").value = "";
-  $("charCount").textContent = "0 / 8,000";
+  $("charCount").textContent = "0 characters";
   closeHistoryDrawer();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -636,6 +636,6 @@ updateImageModeUI();
 const problemBox = $("problem");
 if (problemBox) {
   problemBox.addEventListener("input", () => {
-    $("charCount").textContent = `${problemBox.value.length.toLocaleString()} / 8,000`;
+    $("charCount").textContent = `${problemBox.value.length.toLocaleString()} characters`;
   });
 }
