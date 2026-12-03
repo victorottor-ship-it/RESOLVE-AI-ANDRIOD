@@ -101,7 +101,7 @@ function getFileContext() {
   return selectedFiles.map(file => "\n\n--- ATTACHED FILE: " + file.name + " ---\n" + file.text + "\n--- END FILE ---").join("");
 }
 const imageInput = $("imageInput");
-$("attachImage")?.addEventListener("click", () => imageInput?.click());
+// Picture selection is opened from the plus-button attachment menu.
 $("removeImage")?.addEventListener("click", clearSelectedImage);
 function clearSelectedImage() {
   selectedImageData = ""; selectedImageName = "";
@@ -283,21 +283,23 @@ $("historyToggle")?.addEventListener("click", () => {
 $("historyClose")?.addEventListener("click", closeHistoryDrawer);
 $("historyBackdrop")?.addEventListener("click", closeHistoryDrawer);
 $("historySearch")?.addEventListener("input", () => loadHistory().catch(error => showMessage("appMessage", friendlyError(error), true)));
-$("newConversation")?.addEventListener("click", () => {
+function startNewChat() {
   currentCaseId = null;
   currentMessages = [];
   currentReport = "";
   $("problem").value = "";
+  $("problem").style.height = "";
   $("result").classList.add("hidden");
-  $("conversationThread")?.classList.add("hidden");
-  $("conversationThread")?.replaceChildren();
-  if ($("workspaceTitle")) $("workspaceTitle").textContent = "What needs resolving?";
-  if ($("workspaceSubtitle")) $("workspaceSubtitle").textContent = "Start a new conversation. Your previous chats remain in History.";
+  renderConversationThread();
+  if ($("workspaceTitle")) $("workspaceTitle").textContent = "What would you like to work on?";
+  if ($("workspaceSubtitle")) $("workspaceSubtitle").textContent = "Ask anything. RESOLVE AI is ready to help.";
   $("analyse").querySelector("span").textContent = "Send";
-  $("charCount").textContent = "0 characters";
+  $("charCount").textContent = "0";
   closeHistoryDrawer();
-  window.scrollTo({ top: 0, behavior: "smooth" });
-});
+  $("problem").focus();
+}
+$("newConversation")?.addEventListener("click", startNewChat);
+$("drawerNewChat")?.addEventListener("click", startNewChat);
 
 $("loginTab").addEventListener("click", () => setMode(false));
 $("signupTab").addEventListener("click", () => setMode(true));
@@ -444,8 +446,8 @@ $("analyse").addEventListener("click", async () => {
   }
   const button = $("analyse");
   button.disabled = true;
-  button.querySelector("span").textContent = imageMode === "analyze" ? "Investigating…" : imageMode === "edit" ? "Redesigning picture…" : "Creating picture…";
-  showMessage("appMessage", imageMode === "analyze" ? "RESOLVE AI is analysing your request." : "RESOLVE AI is preparing your image. This may take a little time.");
+  button.querySelector("span").textContent = imageMode === "analyze" ? "Thinking…" : imageMode === "edit" ? "Editing…" : "Creating…";
+  showMessage("appMessage", imageMode === "analyze" ? "RESOLVE AI is thinking…" : "RESOLVE AI is preparing your image…");
   try {
     const priorContext = currentCaseId && currentMessages.length
       ? currentMessages.slice(-12).map(m => `${m.role === "assistant" ? "RESOLVE AI" : "USER"}: ${m.content}`).join("\n\n")
@@ -482,7 +484,7 @@ $("analyse").addEventListener("click", async () => {
     // Ready as soon as the AI answer arrives; history saving must not block
     // the composer when Firestore is slow or temporarily offline.
     button.disabled = false;
-    button.querySelector("span").textContent = "Send follow-up";
+    button.querySelector("span").textContent = "Send";
     showMessage("appMessage", imageMode === "analyze" ? "Answer complete. RESOLVE AI is ready for your next question." : "Picture ready. RESOLVE AI is ready for another image request.");
 
     const historyData = data.image ? { ...data, image: "[Generated image shown in this session; image file is not stored in chat history]" } : data;
@@ -520,14 +522,14 @@ $("analyse").addEventListener("click", async () => {
     if (submittedFileNames.length) clearSelectedFiles();
     if (problemField.value.trim() === problem) {
       problemField.value = "";
-      if ($("charCount")) $("charCount").textContent = "0 characters";
+      if ($("charCount")) $("charCount").textContent = "0";
     }
     if (nativeApp) renderConversationThread();
     if (nativeApp) {
       if ($("workspaceTitle")) $("workspaceTitle").textContent = data.title || "Investigation";
       if ($("workspaceSubtitle")) $("workspaceSubtitle").textContent = "Continue this conversation below. Your history is saved to your account.";
     }
-    $("analyse").querySelector("span").textContent = "Send follow-up";
+    $("analyse").querySelector("span").textContent = "Send";
     // The answer is complete: return the composer to Ready without waiting for
     // the history drawer to refresh. History refresh is non-blocking.
     button.disabled = false;
@@ -696,24 +698,57 @@ function renderConversationThread() {
   const host = $("conversationThread");
   if (!host || !nativeApp) return;
   host.replaceChildren();
+
+  if (!currentMessages.length) {
+    const welcome = document.createElement("div");
+    welcome.className = "chat-welcome";
+    const mark = document.createElement("div");
+    mark.className = "chat-welcome-mark";
+    mark.textContent = "R.";
+    const title = document.createElement("h1");
+    title.textContent = "What can I help you with?";
+    const subtitle = document.createElement("p");
+    subtitle.textContent = "Ask a question, explore an idea, solve a problem, or attach a file.";
+    welcome.append(mark, title, subtitle);
+    host.append(welcome);
+    host.classList.remove("hidden");
+    return;
+  }
+
   currentMessages.forEach(message => {
     const bubble = document.createElement("article");
     bubble.className = `chat-message ${message.role === "assistant" ? "assistant-message" : "user-message"}`;
-    const label = document.createElement("small");
-    label.textContent = message.role === "assistant" ? "RESOLVE AI" : "YOU";
-    const body = document.createElement("p");
-    let text = message.content || "";
+    if (message.role === "assistant") {
+      const mark = document.createElement("span");
+      mark.className = "assistant-mark";
+      mark.textContent = "R.";
+      bubble.append(mark);
+    }
+    const body = document.createElement("div");
+    body.className = "chat-message-body";
+    let content = message.content || "";
     if (message.role === "assistant") {
       try {
-        const parsed = JSON.parse(text);
-        text = [parsed.title, parsed.framing, parsed.approach, ...(parsed.actions || []).map((item, i) => `${i + 1}. ${item}`)].filter(Boolean).join("\n\n");
-      } catch { /* keep plain-text assistant content */ }
+        const parsed = JSON.parse(content);
+        if (typeof parsed.result === "string") content = parsed.result;
+        else content = [
+          parsed.title,
+          parsed.framing && `Problem framing\\n${parsed.framing}`,
+          parsed.causes && `Possible causes\\n${Array.isArray(parsed.causes) ? parsed.causes.join("\\n") : parsed.causes}`,
+          parsed.approach && `Recommended approach\\n${parsed.approach}`,
+          Array.isArray(parsed.actions) && parsed.actions.length ? `Action plan\\n${parsed.actions.map((item, i) => `${i + 1}. ${item}`).join("\\n")}` : "",
+          parsed.measure && `Progress measures\\n${Array.isArray(parsed.measure) ? parsed.measure.join("\\n") : parsed.measure}`
+        ].filter(Boolean).join("\\n\\n");
+      } catch { /* Keep plain-text assistant content. */ }
     }
-    body.textContent = text;
-    bubble.append(label, body);
+    const paragraph = document.createElement("p");
+    paragraph.textContent = content;
+    body.append(paragraph);
+    bubble.append(body);
     host.append(bubble);
   });
-  host.classList.toggle("hidden", !currentMessages.length);
+  host.classList.remove("hidden");
+  requestAnimationFrame(() => host.scrollTo({ top: host.scrollHeight, behavior: "smooth" }));
 }
 
 function openConversation(value) {
@@ -748,6 +783,14 @@ updateImageModeUI();
 const problemBox = $("problem");
 if (problemBox) {
   problemBox.addEventListener("input", () => {
-    $("charCount").textContent = `${problemBox.value.length.toLocaleString()} characters`;
+    $("charCount").textContent = problemBox.value.length.toLocaleString();
+    problemBox.style.height = "auto";
+    problemBox.style.height = Math.min(problemBox.scrollHeight, 180) + "px";
+  });
+  problemBox.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      $("analyse")?.click();
+    }
   });
 }
