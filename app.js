@@ -150,7 +150,7 @@ imageInput?.addEventListener("change", async () => {
 
 function updateImageModeUI() {
   const mode = $("imageMode")?.value || "analyze";
-  const buttonText = mode === "analyze" ? (currentCaseId ? "Send follow-up" : "Investigate problem") : mode === "edit" ? "Redesign picture" : "Create picture";
+  const buttonText = mode === "analyze" ? (currentCaseId ? "Send follow-up" : "Send") : mode === "edit" ? "Redesign picture" : "Create picture";
   $("analyse").querySelector("span").textContent = buttonText;
   $("problem").placeholder = mode === "analyze"
     ? "Ask a question, describe a problem, or explain what you want to understand from the picture."
@@ -293,7 +293,7 @@ $("newConversation")?.addEventListener("click", () => {
   $("conversationThread")?.replaceChildren();
   if ($("workspaceTitle")) $("workspaceTitle").textContent = "What needs resolving?";
   if ($("workspaceSubtitle")) $("workspaceSubtitle").textContent = "Start a new conversation. Your previous chats remain in History.";
-  $("analyse").querySelector("span").textContent = "Investigate problem";
+  $("analyse").querySelector("span").textContent = "Send";
   $("charCount").textContent = "0 characters";
   closeHistoryDrawer();
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -537,7 +537,7 @@ $("analyse").addEventListener("click", async () => {
     showMessage("appMessage", friendlyError(error), true);
   } finally {
     button.disabled = false;
-    button.querySelector("span").textContent = currentCaseId ? "Send follow-up" : "Investigate problem";
+    button.querySelector("span").textContent = currentCaseId ? "Send follow-up" : "Send";
   }
 });
 
