@@ -447,6 +447,12 @@ $("analyse").addEventListener("click", async () => {
     return;
   }
   const button = $("analyse");
+  const submittedText = problemField.value;
+  // Clear the composer as soon as the message is submitted, not after the AI
+  // response or Firestore history save. Keep the captured text for the request.
+  problemField.value = "";
+  problemField.style.height = "";
+  if ($("charCount")) $("charCount").textContent = "0";
   button.disabled = true;
   button.querySelector("span").textContent = imageMode === "analyze" ? "Thinking…" : imageMode === "edit" ? "Editing…" : "Creating…";
   showMessage("appMessage", imageMode === "analyze" ? "RESOLVE AI is thinking…" : "RESOLVE AI is preparing your image…");
@@ -538,6 +544,12 @@ $("analyse").addEventListener("click", async () => {
     showMessage("appMessage", imageMode === "analyze" ? "Answer complete. RESOLVE AI is ready for your next question." : "Picture ready. RESOLVE AI is ready for another image request.");
     loadHistory().catch(error => console.warn("History refresh after answer:", error));
   } catch (error) {
+    // If sending failed, restore the submitted text unless the user has
+    // already started typing a new message.
+    if (!problemField.value.trim() && submittedText.trim()) {
+      problemField.value = submittedText;
+      problemField.dispatchEvent(new Event("input", { bubbles: true }));
+    }
     showMessage("appMessage", friendlyError(error), true);
   } finally {
     button.disabled = false;
