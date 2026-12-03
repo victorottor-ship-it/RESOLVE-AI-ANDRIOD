@@ -249,12 +249,23 @@ $("analyse").addEventListener("click", async () => {
       ? `Continue this investigation using the conversation context below. Treat earlier AI output as suggestions, not verified facts.\n\n${priorContext}\n\nUSER FOLLOW-UP: ${problem}`.slice(-7800)
       : problem;
     const token = await auth.currentUser.getIdToken();
-    const response = await fetch(apiUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-      body: JSON.stringify({ problem: contextualProblem, category: $("category").value, priority: $("priority").value })
-    });
-    const data = await response.json().catch(() => ({}));
+    let response;
+    try {
+      response = await fetch(apiUrl, {
+        method: "POST",
+        mode: "cors",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ problem: contextualProblem, category: $("category").value, priority: $("priority").value })
+      });
+    } catch (networkError) {
+      console.error("RESOLVE AI Worker network request failed:", networkError);
+      throw new Error("Cannot connect to RESOLVE AI's AI server. Check your internet connection. If your internet is working, the Worker endpoint or its deployment is unreachable.");
+    }
+    const contentType = response.headers.get("content-type") || "";
+    const data = contentType.includes("application/json")
+      ? await response.json().catch(() => ({}))
+      : { error: (await response.text()).slice(0, 240) };
     if (!response.ok) throw new Error(data.error || `The AI service returned an error (${response.status}).`);
     currentReport = renderReport(data);
     $("result").classList.remove("hidden");
