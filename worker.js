@@ -1,4 +1,5 @@
 const FIREBASE_PROJECT_ID = "resolve-ai-3c57e";
+const imageUsage = new Map();
 const MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
 let cachedKeys;
 let keysFetchedAt = 0;
@@ -92,7 +93,7 @@ export default {
         return json(request, { error: "Unable to check for an app update right now." }, 503);
       }
     }
-    if (url.pathname !== "/api/investigate") return json(request, { error: "Endpoint not found." }, 404);
+    if (url.pathname !== "/api/investigate" && url.pathname !== "/api/image") return json(request, { error: "Endpoint not found." }, 404);
     if (request.method !== "POST") return json(request, { error: "POST method required." }, 405);
 
     try {
@@ -103,6 +104,47 @@ export default {
       if (!env.AI) return json(request, { error: "AI service binding is missing. The Worker needs its AI binding enabled." }, 503);
 
       const body = await request.json();
+
+      if (url.pathname === "/api/image") {
+        const prompt = String(body.prompt || "").trim().slice(0, 2000);
+        const mode = body.mode === "edit" ? "edit" : "create";
+        const image = typeof body.image === "string" ? body.image : "";
+        if (prompt.length < 8) return json(request, { error: "Describe the image or changes you want (at least 8 characters)." }, 400);
+        if (mode === "edit" && !image) return json(request, { error: "Attach a picture first, then describe how you want it changed." }, 400);
+        if (image && (image.length > 1700000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(image))) {
+          return json(request, { error: "The reference picture is too large or unsupported. Please select it again." }, 413);
+        }
+        const claims = decodeJsonPart(token.split(".")[1]);
+        const now = Date.now();
+        const bucketKey = String(claims.sub || "signed-in-user");
+        const bucket = imageUsage.get(bucketKey);
+        if (!bucket || now - bucket.startedAt > 3600000) imageUsage.set(bucketKey, { startedAt: now, count: 1 });
+        else if (bucket.count >= 5) return json(request, { error: "Image tools are temporarily rate-limited. Please wait before creating another picture." }, 429);
+        else bucket.count++;
+        const form = new FormData();
+        form.append("prompt", mode === "edit"
+          ? "Edit the reference image according to this instruction. Keep the key subject recognizable and preserve details not asked to change. User instruction: " + prompt
+          : "Create a polished, visually clear image from this description. User description: " + prompt);
+        form.append("width", "768");
+        form.append("height", "768");
+        if (image) {
+          const encoded = image.slice(image.indexOf(",") + 1);
+          const bytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
+          form.append("input_image_0", new Blob([bytes], { type: "image/jpeg" }), "reference.jpg");
+        }
+        const multipart = new Response(form);
+        const generated = await env.AI.run("@cf/black-forest-labs/flux-2-klein-4b", {
+          multipart: { body: multipart.body, contentType: multipart.headers.get("content-type") }
+        });
+        const imageOutput = generated?.image || generated?.result?.image;
+        if (typeof imageOutput !== "string" || !imageOutput) {
+          console.error("RESOLVE AI image model returned an unexpected payload.");
+          return json(request, { error: "The image model did not return a picture. Please try a simpler prompt." }, 502);
+        }
+        const imageData = imageOutput.startsWith("data:image/") ? imageOutput : "data:image/png;base64," + imageOutput;
+        return json(request, { result: mode === "edit" ? "Your picture has been redesigned." : "Your picture has been created.", image: imageData, mode, provider: "Cloudflare Workers AI" });
+      }
+
       const problem = String(body.problem || "").trim();
       if (problem.length < 20) return json(request, { error: "Please provide a more detailed problem (at least 20 characters)." }, 400);
       if (problem.length > 15000) return json(request, { error: "Problem is too long. Please shorten it." }, 400);
@@ -111,11 +153,11 @@ export default {
       const priority = String(body.priority || "Normal").slice(0, 30);
       const prompt = `You are RESOLVE AI, a helpful, accurate problem-solving assistant. Respond in a clear, structured format with headings: Understanding, Analysis, Recommended approach, Action plan, and What to check next. Be specific, explain uncertainty, and do not invent facts.
 
-Category: \${category}
-Priority: \${priority}
+Category: ${category}
+Priority: ${priority}
 
 User's problem:
-\${problem}`;
+${problem}`;
 
       const image = typeof body.image === "string" ? body.image : "";
       let generated;
