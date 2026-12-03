@@ -246,6 +246,7 @@ if (!configReady()) {
             appView.classList.toggle("hidden", !user);
             if (user) {
               refreshProfile(user);
+              renderConversationThread();
               loadHistory().catch(error => showMessage("appMessage", friendlyError(error), true));
             } else {
               currentCaseId = null; currentMessages = [];
