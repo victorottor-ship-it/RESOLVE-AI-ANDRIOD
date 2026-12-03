@@ -109,25 +109,43 @@ export default {
 
       const category = String(body.category || "General").slice(0, 80);
       const priority = String(body.priority || "Normal").slice(0, 30);
-      const prompt = `You are RESOLVE AI, a helpful, accurate problem-solving assistant. Respond in a clear, structured format with headings: Understanding, Analysis, Recommended approach, Action plan, and What to check next. Be specific, explain uncertainty, and do not invent facts.
+      const prompt = \`You are RESOLVE AI, a helpful, accurate problem-solving assistant. Respond in a clear, structured format with headings: Understanding, Analysis, Recommended approach, Action plan, and What to check next. Be specific, explain uncertainty, and do not invent facts.
 
-Category: ${category}
-Priority: ${priority}
+Category: \${category}
+Priority: \${priority}
 
 User's problem:
-${problem}`;
+\${problem}\`;
 
-      const generated = await env.AI.run(MODEL, {
-        messages: [
-          { role: "system", content: "You are RESOLVE AI. Give useful, safe, evidence-aware answers. Do not claim to have performed actions you have not performed." },
-          { role: "user", content: prompt }
-        ],
-        max_tokens: 1400,
-        temperature: 0.55
-      });
-      const result = String(generated?.response || generated?.result || "").trim();
+      const image = typeof body.image === "string" ? body.image : "";
+      let generated;
+      if (image) {
+        // Accept only compressed inline raster images; never fetch arbitrary image URLs.
+        if (image.length > 1900000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(image)) {
+          return json(request, { error: "Picture upload is too large or uses an unsupported format. Choose a smaller JPG, PNG, or WebP image." }, 413);
+        }
+        generated = await env.AI.run("@cf/moondream/moondream3.1-9B-A2B", {
+          task: "query",
+          image,
+          question: prompt,
+          reasoning: true,
+          max_tokens: 1400,
+          stream: false,
+          temperature: 0.2
+        });
+      } else {
+        generated = await env.AI.run(MODEL, {
+          messages: [
+            { role: "system", content: "You are RESOLVE AI. Give useful, safe, evidence-aware answers. Do not claim to have performed actions you have not performed." },
+            { role: "user", content: prompt }
+          ],
+          max_tokens: 1400,
+          temperature: 0.55
+        });
+      }
+      const result = String(generated?.response || generated?.result || generated?.answer || "").trim();
       if (!result) return json(request, { error: "The AI model returned an empty answer. Please try again." }, 502);
-      return json(request, { result, provider: "Cloudflare Workers AI" });
+      return json(request, { result, provider: "Cloudflare Workers AI", imageAnalyzed: Boolean(image) });
     } catch (error) {
       console.error("RESOLVE AI investigate error:", error);
       return json(request, { error: error?.message || "The AI service encountered an unexpected error." }, 500);
