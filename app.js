@@ -72,6 +72,24 @@ if (nativeApp) {
   if (bootSplash) window.setTimeout(() => bootSplash.classList.add("boot-splash-out"), 5000);
 }
 const apiUrl = "https://resolve-ai-andriod.victorottor.workers.dev/api/investigate";
+const imageApiUrl = apiUrl.replace("/api/investigate", "/api/image");
+
+async function resizeImageData(dataUrl, maxSide = 512) {
+  return new Promise((resolve, reject) => {
+    const picture = new Image();
+    picture.onerror = () => reject(new Error("Could not prepare the image for editing."));
+    picture.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(picture.naturalWidth, picture.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(picture.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(picture.naturalHeight * scale));
+      canvas.getContext("2d").drawImage(picture, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", 0.82));
+    };
+    picture.src = dataUrl;
+  });
+}
+
 const authView = $("authView");
 const appView = $("appView");
 let auth;
@@ -284,18 +302,22 @@ $("analyse").addEventListener("click", async () => {
     return;
   }
   const problemField = $("problem");
+  const imageMode = $("imageMode")?.value || "analyze";
   let problem = problemField.value.trim();
   const submittedImage = selectedImageData;
   const submittedImageName = selectedImageName;
-  if (!problem && submittedImage) problem = "Please inspect the attached picture and explain what you can determine.";
-  if ((!problem && !submittedImage) || (!submittedImage && !currentCaseId && problem.length < 20)) {
-    showMessage("appMessage", currentCaseId ? "Type a follow-up or attach a picture first." : "Describe the problem in at least 20 characters, or attach a picture.", true);
+  if (!problem && submittedImage && imageMode === "analyze") problem = "Please inspect the attached picture and explain what you can determine.";
+  if (!problem && imageMode === "edit" && submittedImage) problem = "Redesign this picture in a polished, high-quality style while preserving its main subject.";
+  if ((!problem && !submittedImage) || (imageMode === "edit" && !submittedImage) ||
+      (imageMode === "create" && problem.length < 8) ||
+      (imageMode === "analyze" && !submittedImage && !currentCaseId && problem.length < 20)) {
+    showMessage("appMessage", imageMode === "edit" ? "Attach a picture to edit, then describe the changes." : imageMode === "create" ? "Describe the picture you want to create." : "Ask a question or attach a picture; new investigations need at least 20 characters.", true);
     return;
   }
   const button = $("analyse");
   button.disabled = true;
-  button.querySelector("span").textContent = "Investigating…";
-  showMessage("appMessage", "RESOLVE AI is investigating. You can type your next question now; send it when this answer finishes.");
+  button.querySelector("span").textContent = imageMode === "analyze" ? "Investigating…" : imageMode === "edit" ? "Redesigning picture…" : "Creating picture…";
+  showMessage("appMessage", imageMode === "analyze" ? "RESOLVE AI is analysing your request." : "RESOLVE AI is preparing your image. This may take a little time.");
   try {
     const priorContext = currentCaseId && currentMessages.length
       ? currentMessages.slice(-12).map(m => `${m.role === "assistant" ? "RESOLVE AI" : "USER"}: ${m.content}`).join("\n\n")
@@ -306,12 +328,15 @@ $("analyse").addEventListener("click", async () => {
     const token = await auth.currentUser.getIdToken();
     let response;
     try {
-      response = await fetch(apiUrl, {
+      const imageForRequest = submittedImage ? await resizeImageData(submittedImage, 512) : "";
+      response = await fetch(imageMode === "analyze" ? apiUrl : imageApiUrl, {
         method: "POST",
         mode: "cors",
         cache: "no-store",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-        body: JSON.stringify({ problem: contextualProblem, category: $("category").value, priority: $("priority").value, image: submittedImage || undefined })
+        body: JSON.stringify(imageMode === "analyze"
+          ? { problem: contextualProblem, category: $("category").value, priority: $("priority").value, image: submittedImage || undefined }
+          : { prompt: problem, mode: imageMode, image: imageForRequest || undefined })
       });
     } catch (networkError) {
       console.error("RESOLVE AI Worker network request failed:", networkError);
@@ -332,7 +357,8 @@ $("analyse").addEventListener("click", async () => {
     button.querySelector("span").textContent = "Send follow-up";
     showMessage("appMessage", "Answer complete. RESOLVE AI is ready for your next question.");
 
-    const assistantText = JSON.stringify(data);
+    const historyData = data.image ? { ...data, image: "[Generated image shown in this session; image file is not stored in chat history]" } : data;
+    const assistantText = JSON.stringify(historyData);
     const newMessages = [
       ...currentMessages,
       { role: "user", content: problem + (submittedImage ? `\n\n📷 Picture attached: ${submittedImageName || "image"}` : ""), createdAt: new Date().toISOString() },
@@ -342,7 +368,7 @@ $("analyse").addEventListener("click", async () => {
     if (currentCaseId) {
       await updateDoc(doc(db, "users", auth.currentUser.uid, "cases", currentCaseId), {
         messages: newMessages,
-        result: data,
+        result: historyData,
         problem: newMessages.find(m => m.role === "user")?.content || problem,
         title: data.title || problem.slice(0, 64),
         updatedAt: serverTimestamp()
@@ -353,7 +379,7 @@ $("analyse").addEventListener("click", async () => {
         title: data.title || problem.slice(0, 64),
         category: $("category").value,
         priority: $("priority").value,
-        result: data,
+        result: historyData,
         messages: newMessages,
         pinned: false,
         createdAt: serverTimestamp(),
@@ -389,7 +415,29 @@ $("analyse").addEventListener("click", async () => {
 function renderReport(data) {
   const root = $("resultBody");
   root.replaceChildren();
-  // The Worker currently returns Gemini's answer in { result: "..." }.
+  if (typeof data.image === "string" && data.image.startsWith("data:image/")) {
+    const figure = document.createElement("figure");
+    figure.className = "generated-image-figure";
+    const image = document.createElement("img");
+    image.className = "generated-image";
+    image.src = data.image;
+    image.alt = data.mode === "edit" ? "RESOLVE AI redesigned picture" : "Picture created by RESOLVE AI";
+    const caption = document.createElement("figcaption");
+    caption.textContent = data.mode === "edit" ? "Your redesigned picture" : "Your generated picture";
+    const download = document.createElement("button");
+    download.type = "button";
+    download.className = "button secondary image-download";
+    download.textContent = "Save picture";
+    download.addEventListener("click", () => {
+      const link = document.createElement("a");
+      link.href = data.image;
+      link.download = "resolve-ai-picture.png";
+      link.click();
+    });
+    figure.append(image, caption, download);
+    root.append(figure);
+  }
+  // The Worker returns the analysis in { result: "..." }.
   // Also accept a structured response if the API evolves later.
   const plainAnswer = typeof data.result === "string" ? data.result.trim() : "";
   const sections = plainAnswer && !data.framing && !data.approach && !data.actions
