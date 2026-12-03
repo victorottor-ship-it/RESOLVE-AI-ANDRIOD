@@ -121,7 +121,14 @@ export default {
         const release = (Array.isArray(releases) ? releases : [])
           .filter(item => !item.draft && !item.prerelease && item.tag_name &&
             (item.assets || []).some(asset => asset.name === "resolve-ai-bundle.zip"))
-          .sort((a, b) => Date.parse(b.published_at || b.created_at || 0) - Date.parse(a.published_at || a.created_at || 0))[0];
+          // GitHub Actions releases can finish out of order. Select the highest
+          // workflow run number so a slower, older run cannot replace a newer bundle.
+          .sort((a, b) => {
+            const runA = Number(/^ota-(\\d+)-/.exec(a.tag_name || "")?.[1] || 0);
+            const runB = Number(/^ota-(\\d+)-/.exec(b.tag_name || "")?.[1] || 0);
+            return runB - runA ||
+              Date.parse(b.published_at || b.created_at || 0) - Date.parse(a.published_at || a.created_at || 0);
+          })[0];
         const asset = release?.assets?.find(item => item.name === "resolve-ai-bundle.zip");
         if (!asset || !release.tag_name || !asset.browser_download_url) return json(request, { error: "No published OTA bundle is available yet." }, 404);
         return new Response(JSON.stringify({
