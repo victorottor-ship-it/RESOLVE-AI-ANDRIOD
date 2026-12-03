@@ -109,13 +109,13 @@ export default {
 
       const category = String(body.category || "General").slice(0, 80);
       const priority = String(body.priority || "Normal").slice(0, 30);
-      const prompt = \`You are RESOLVE AI, a helpful, accurate problem-solving assistant. Respond in a clear, structured format with headings: Understanding, Analysis, Recommended approach, Action plan, and What to check next. Be specific, explain uncertainty, and do not invent facts.
+      const prompt = `You are RESOLVE AI, a helpful, accurate problem-solving assistant. Respond in a clear, structured format with headings: Understanding, Analysis, Recommended approach, Action plan, and What to check next. Be specific, explain uncertainty, and do not invent facts.
 
 Category: \${category}
 Priority: \${priority}
 
 User's problem:
-\${problem}\`;
+\${problem}`;
 
       const image = typeof body.image === "string" ? body.image : "";
       let generated;
