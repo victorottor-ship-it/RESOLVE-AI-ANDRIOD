@@ -39,11 +39,13 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+      - name: Prepare stable APK filename
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk RESOLVE-AI.apk
       - name: Upload APK build artifact
         uses: actions/upload-artifact@v4
         with:
           name: RESOLVE-AI-OTA-ENABLED-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: RESOLVE-AI.apk
       - name: Publish or refresh latest direct-download release
         uses: softprops/action-gh-release@v2
         with:
@@ -53,6 +55,6 @@ jobs:
           make_latest: false
           overwrite_files: true
           files: |
-            android/app/build/outputs/apk/debug/app-debug.apk
+            RESOLVE-AI.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
