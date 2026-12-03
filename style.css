@@ -287,3 +287,6 @@ html.native-launch body .boot-splash{position:fixed;inset:0;z-index:9999;display
   .native-app .composer-disclaimer{font-size:8px}
 }
 @media(prefers-reduced-motion:reduce){.native-app .conversation-thread{scroll-behavior:auto}}
+
+.native-app .native-chat-actions{order:2;margin-left:auto;margin-right:8px}
+.native-app .profile-area{order:3;margin-left:0}
