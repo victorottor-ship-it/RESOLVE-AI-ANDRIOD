@@ -166,6 +166,7 @@ function updateImageModeUI() {
 $("imageMode")?.addEventListener("change", updateImageModeUI);
 
 const nativeApp = Boolean(window.Capacitor?.isNativePlatform?.() || window.Capacitor?.getPlatform?.() === "android");
+document.body.classList.add("chat-ui");
 if (nativeApp) {
   document.body.classList.add("native-app");
   const bootSplash = document.getElementById("bootSplash");
@@ -524,7 +525,7 @@ $("analyse").addEventListener("click", async () => {
       problemField.value = "";
       if ($("charCount")) $("charCount").textContent = "0";
     }
-    if (nativeApp) renderConversationThread();
+    renderConversationThread();
     if (nativeApp) {
       if ($("workspaceTitle")) $("workspaceTitle").textContent = data.title || "Investigation";
       if ($("workspaceSubtitle")) $("workspaceSubtitle").textContent = "Continue this conversation below. Your history is saved to your account.";
@@ -696,7 +697,7 @@ async function loadHistory() {
 
 function renderConversationThread() {
   const host = $("conversationThread");
-  if (!host || !nativeApp) return;
+  if (!host) return;
   host.replaceChildren();
 
   if (!currentMessages.length) {
@@ -760,7 +761,7 @@ function openConversation(value) {
         { role: "assistant", content: JSON.stringify(value.result || {}) }
       ];
   currentReport = renderReport(value.result || {});
-  if (nativeApp) renderConversationThread();
+  renderConversationThread();
   $("result").classList.remove("hidden");
   if ($("workspaceTitle")) $("workspaceTitle").textContent = value.title || value.problem || "Saved investigation";
   if ($("workspaceSubtitle")) $("workspaceSubtitle").textContent = "Conversation restored. Add a follow-up to continue this investigation.";
