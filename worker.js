@@ -124,8 +124,8 @@ export default {
           // GitHub Actions releases can finish out of order. Select the highest
           // workflow run number so a slower, older run cannot replace a newer bundle.
           .sort((a, b) => {
-            const runA = Number(/^ota-(\\d+)-/.exec(a.tag_name || "")?.[1] || 0);
-            const runB = Number(/^ota-(\\d+)-/.exec(b.tag_name || "")?.[1] || 0);
+            const runA = Number(/^ota-(\d+)-/.exec(a.tag_name || "")?.[1] || 0);
+            const runB = Number(/^ota-(\d+)-/.exec(b.tag_name || "")?.[1] || 0);
             return runB - runA ||
               Date.parse(b.published_at || b.created_at || 0) - Date.parse(a.published_at || a.created_at || 0);
           })[0];
