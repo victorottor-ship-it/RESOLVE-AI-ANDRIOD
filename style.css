@@ -130,3 +130,17 @@
 @media(max-width:620px){.native-app .profile-trigger{gap:6px;padding:5px 7px 5px 5px}.native-app .profile-avatar{width:31px;height:31px;flex-basis:31px}.native-app .profile-trigger-copy b{max-width:76px;font-size:9px}.native-app .profile-trigger-copy small{font-size:6px}.native-app .profile-menu{right:-2px}}
 /* Avoid a flash of the app behind the splash while Capacitor initialises. */
 html.native-launch body .boot-splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#163b54 0%,#0b2034 38%,#050d18 78%)}
+
+/* Chat-style image attachment picker and preview. */
+.attachment-tools{display:flex;align-items:center;gap:10px;margin:10px 0 4px}
+.attach-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:7px 13px;border:1px solid #3a5c75;border-radius:13px;background:linear-gradient(135deg,#142f48,#0b2032);color:#baf7ed;font:700 14px 'DM Sans',sans-serif;cursor:pointer}
+.attach-button>span{font-size:11px;color:#d6e8f5}
+.attach-button:active{transform:scale(.98)}
+.attachment-hint{font-size:10px;color:#7997ad}
+.image-preview{display:flex;align-items:center;gap:11px;max-width:100%;margin:10px 0 13px;padding:9px;border:1px solid #36566f;border-radius:14px;background:#0b1d2e}
+.image-preview>img{width:58px;height:58px;flex:0 0 58px;object-fit:cover;border-radius:9px;background:#07111f}
+.image-preview-info{display:grid;gap:5px;min-width:0;flex:1}
+.image-preview-info b{font-size:11px;color:#eaf4ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.image-preview-info small{font-size:9px;color:#8caabd}
+.remove-image{width:32px;height:32px;flex:0 0 32px;border:1px solid #3a5268;border-radius:9px;background:#14283a;color:#f4c3c3;font-size:20px;cursor:pointer}
+@media(max-width:620px){.attachment-hint{font-size:9px}.attach-button{min-height:38px;padding:6px 11px}}
