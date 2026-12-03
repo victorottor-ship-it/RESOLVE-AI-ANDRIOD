@@ -17,6 +17,89 @@ const $ = id => document.getElementById(id);
 /* Picture attachments: shrink locally before upload for mobile connections. */
 let selectedImageData = "";
 let selectedImageName = "";
+let selectedFiles = [];
+const fileInput = $("fileInput");
+const chooseFilesButton = $("chooseFiles");
+const attachMenu = $("attachMenu");
+$("attachImage")?.addEventListener("click", () => attachMenu?.classList.toggle("hidden"));
+$("chooseImage")?.addEventListener("click", () => { attachMenu?.classList.add("hidden"); imageInput?.click(); });
+chooseFilesButton?.addEventListener("click", () => { attachMenu?.classList.add("hidden"); fileInput?.click(); });
+$("clearFiles")?.addEventListener("click", clearSelectedFiles);
+
+function clearSelectedFiles() {
+  selectedFiles = [];
+  if (fileInput) fileInput.value = "";
+  $("filePreview")?.classList.add("hidden");
+  $("filePreviewList")?.replaceChildren();
+}
+async function readPickedFile(file) {
+  const name = file.name || "Selected file";
+  const ext = name.split(".").pop().toLowerCase();
+  if (ext === "pdf" || file.type === "application/pdf") {
+    // PDF.js extracts selectable document text locally; the file itself is not uploaded or stored.
+    const pdfjs = await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+    const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+    const pages = [];
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      pages.push(content.items.map(item => item.str || "").join(" "));
+    }
+    return pages.join("\n");
+  }
+  const allowedText = /\.(txt|md|csv|json|xml|html|htm|js|ts|jsx|tsx|css|py|java|c|cpp|h|sql|log|yaml|yml|ini|sh|env|rtf)$/i;
+  if (file.type.startsWith("text/") || allowedText.test(name) || file.type === "application/json") {
+    return await file.text();
+  }
+  throw new Error("This file type is not supported yet. Choose a PDF or a text-based file (TXT, CSV, MD, JSON, code, and similar).");
+}
+fileInput?.addEventListener("change", async () => {
+  const picked = Array.from(fileInput.files || []);
+  if (!picked.length) return;
+  showMessage("appMessage", "Reading selected file(s) on your device…");
+  try {
+    const additions = [];
+    for (const file of picked) {
+      const text = await readPickedFile(file);
+      additions.push({ name: file.name, text });
+    }
+    selectedFiles = [...selectedFiles, ...additions];
+    renderFilePreview();
+    showMessage("appMessage", "File(s) attached. Their text will be included with your question.");
+  } catch (error) {
+    showMessage("appMessage", error.message || "Could not read the selected file.", true);
+  } finally {
+    fileInput.value = "";
+  }
+});
+function renderFilePreview() {
+  const preview = $("filePreview");
+  const list = $("filePreviewList");
+  if (!preview || !list) return;
+  list.replaceChildren();
+  selectedFiles.forEach((file, index) => {
+    const item = document.createElement("div");
+    item.className = "file-chip";
+    const label = document.createElement("span");
+    label.textContent = file.name;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "remove-image";
+    remove.setAttribute("aria-label", "Remove " + file.name);
+    remove.textContent = "×";
+    remove.addEventListener("click", () => {
+      selectedFiles.splice(index, 1);
+      renderFilePreview();
+    });
+    item.append(label, remove);
+    list.append(item);
+  });
+  preview.classList.toggle("hidden", !selectedFiles.length);
+}
+function getFileContext() {
+  return selectedFiles.map(file => "\n\n--- ATTACHED FILE: " + file.name + " ---\n" + file.text + "\n--- END FILE ---").join("");
+}
 const imageInput = $("imageInput");
 $("attachImage")?.addEventListener("click", () => imageInput?.click());
 $("removeImage")?.addEventListener("click", clearSelectedImage);
@@ -321,12 +404,14 @@ $("analyse").addEventListener("click", async () => {
   const problemField = $("problem");
   const imageMode = $("imageMode")?.value || "analyze";
   let problem = problemField.value.trim();
+  const attachedFileContext = getFileContext();
+  const submittedFileNames = selectedFiles.map(file => file.name);
+  if (attachedFileContext) problem += attachedFileContext;
   const submittedImage = selectedImageData;
   const submittedImageName = selectedImageName;
   if (!problem && submittedImage && imageMode === "analyze") problem = "Please inspect the attached picture and explain what you can determine.";
   if (!problem && imageMode === "edit" && submittedImage) problem = "Redesign this picture in a polished, high-quality style while preserving its main subject.";
-  if ((!problem && !submittedImage) || (imageMode === "edit" && !submittedImage) ||
-      false) {
+  if ((!problem && !submittedImage && !attachedFileContext) || (imageMode === "edit" && !submittedImage) || (imageMode === "create" && !problem.trim())) {
     showMessage("appMessage", imageMode === "edit" ? "Attach a picture to edit, then describe the changes." : imageMode === "create" ? "Describe the picture you want to create." : "Enter your request or attach a picture.", true);
     return;
   }
@@ -377,7 +462,7 @@ $("analyse").addEventListener("click", async () => {
     const assistantText = JSON.stringify(historyData);
     const newMessages = [
       ...currentMessages,
-      { role: "user", content: problem + (submittedImage ? `\n\n📷 Picture attached: ${submittedImageName || "image"}` : ""), createdAt: new Date().toISOString() },
+      { role: "user", content: problem + (submittedImage ? `\n\n📷 Picture attached: ${submittedImageName || "image"}` : "") + (submittedFileNames.length ? `\n\n📎 Files attached: ${submittedFileNames.join(", ")}` : ""), createdAt: new Date().toISOString() },
       { role: "assistant", content: assistantText, createdAt: new Date().toISOString() }
     ].slice(-40);
     const caseCollection = collection(db, "users", auth.currentUser.uid, "cases");
@@ -405,6 +490,7 @@ $("analyse").addEventListener("click", async () => {
     }
     currentMessages = newMessages;
     if (submittedImage && selectedImageData === submittedImage) clearSelectedImage();
+    if (submittedFileNames.length) clearSelectedFiles();
     if (problemField.value.trim() === problem) {
       problemField.value = "";
       if ($("charCount")) $("charCount").textContent = "0 characters";
