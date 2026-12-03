@@ -63,6 +63,35 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(request) });
     if (url.pathname === "/health" && request.method === "GET")
       return json(request, { status: "ok", service: "RESOLVE AI", aiConfigured: Boolean(env.AI) });
+    if (url.pathname === "/ota/latest" && request.method === "GET") {
+      try {
+        const releaseResponse = await fetch("https://api.github.com/repos/victorottor-ship-it/RESOLVE-AI-ANDRIOD/releases/latest", {
+          headers: {
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "RESOLVE-AI-OTA",
+            "X-GitHub-Api-Version": "2022-11-28"
+          }
+        });
+        if (!releaseResponse.ok) return json(request, { error: "OTA release feed is temporarily unavailable." }, 503);
+        const release = await releaseResponse.json();
+        const asset = (release.assets || []).find(item => item.name === "resolve-ai-bundle.zip");
+        if (!asset || !release.tag_name) return json(request, { error: "No published OTA bundle is available yet." }, 404);
+        return new Response(JSON.stringify({
+          bundleId: release.tag_name,
+          url: asset.browser_download_url,
+          publishedAt: release.published_at || release.created_at
+        }), {
+          headers: {
+            ...cors(request),
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "public, max-age=60"
+          }
+        });
+      } catch (error) {
+        console.error("RESOLVE AI OTA manifest error:", error);
+        return json(request, { error: "Unable to check for an app update right now." }, 503);
+      }
+    }
     if (url.pathname !== "/api/investigate") return json(request, { error: "Endpoint not found." }, 404);
     if (request.method !== "POST") return json(request, { error: "POST method required." }, 405);
 
