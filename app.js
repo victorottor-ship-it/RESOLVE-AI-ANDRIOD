@@ -297,7 +297,7 @@ const microphoneDialog = $("microphonePermissionDialog");
 const microphoneStatus = $("microphonePermissionStatus");
 const allowMicrophoneButton = $("allowMicrophoneButton");
 const showMicrophonePermissionPrompt = async () => {
-  if (!microphoneDialog || !navigator.mediaDevices?.getUserMedia) return;
+  if (!microphoneDialog) return;
   try {
     if (navigator.permissions?.query) {
       const permission = await navigator.permissions.query({ name: "microphone" });
