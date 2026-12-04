@@ -101,6 +101,97 @@ function getFileContext() {
   return selectedFiles.map(file => "\n\n--- ATTACHED FILE: " + file.name + " ---\n" + file.text + "\n--- END FILE ---").join("");
 }
 const imageInput = $("imageInput");
+
+/* Voice input: speech is converted to editable text before the user sends it. */
+let voiceRecognition = null;
+let voiceListening = false;
+const voiceInputButton = $("voiceInputButton");
+function setVoiceListening(active) {
+  voiceListening = active;
+  if (!voiceInputButton) return;
+  voiceInputButton.classList.toggle("is-listening", active);
+  voiceInputButton.setAttribute("aria-pressed", String(active));
+  voiceInputButton.innerHTML = active ? "⏹ <span>Listening…</span>" : "🎙️ <span>Voice</span>";
+  voiceInputButton.setAttribute("aria-label", active ? "Stop voice input" : "Speak your message");
+}
+voiceInputButton?.addEventListener("click", () => {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    showMessage("appMessage", "Voice input is not supported on this device or browser. You can still type your message.", true);
+    return;
+  }
+  if (voiceListening && voiceRecognition) {
+    voiceRecognition.stop();
+    return;
+  }
+  try {
+    voiceRecognition = new SpeechRecognition();
+    voiceRecognition.lang = navigator.language || "en-NG";
+    voiceRecognition.continuous = false;
+    voiceRecognition.interimResults = true;
+    voiceRecognition.onstart = () => {
+      setVoiceListening(true);
+      showMessage("appMessage", "Listening… speak your message now.");
+    };
+    voiceRecognition.onresult = event => {
+      const transcript = Array.from(event.results).map(result => result[0]?.transcript || "").join(" ").trim();
+      if (transcript) {
+        const field = $("problem");
+        field.value = transcript;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    };
+    voiceRecognition.onerror = event => {
+      const message = event.error === "not-allowed"
+        ? "Microphone permission was denied. Allow microphone access in your device settings."
+        : event.error === "no-speech" ? "No speech was detected. Tap Voice and try again." : "Voice input stopped. You can type your message instead.";
+      showMessage("appMessage", message, true);
+      setVoiceListening(false);
+    };
+    voiceRecognition.onend = () => setVoiceListening(false);
+    voiceRecognition.start();
+  } catch (error) {
+    setVoiceListening(false);
+    showMessage("appMessage", "Could not start the microphone. Check microphone permission and try again.", true);
+  }
+});
+
+/* Read-aloud controls use the device's built-in text-to-speech voice. */
+function speakAssistantMessage(text, button) {
+  if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+    showMessage("appMessage", "Read aloud is not supported on this device.", true);
+    return;
+  }
+  if (window.speechSynthesis.speaking) {
+    window.speechSynthesis.cancel();
+    document.querySelectorAll(".read-aloud-button").forEach(item => {
+      item.textContent = "🔊 Read aloud";
+      item.setAttribute("aria-pressed", "false");
+    });
+    if (button.dataset.speaking === "true") return;
+  }
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = navigator.language || "en";
+  utterance.rate = 0.95;
+  utterance.onstart = () => {
+    button.dataset.speaking = "true";
+    button.textContent = "⏹ Stop reading";
+    button.setAttribute("aria-pressed", "true");
+  };
+  const reset = () => {
+    button.dataset.speaking = "false";
+    button.textContent = "🔊 Read aloud";
+    button.setAttribute("aria-pressed", "false");
+  };
+  utterance.onend = reset;
+  utterance.onerror = reset;
+  window.speechSynthesis.speak(utterance);
+}
+window.addEventListener("pagehide", () => {
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  if (voiceRecognition && voiceListening) voiceRecognition.stop();
+});
+
 // Picture selection is opened from the plus-button attachment menu.
 $("removeImage")?.addEventListener("click", clearSelectedImage);
 function clearSelectedImage() {
@@ -759,6 +850,17 @@ function renderConversationThread() {
     paragraph.textContent = content;
     body.append(paragraph);
     bubble.append(body);
+    if (message.role === "assistant" && content.trim()) {
+      const readButton = document.createElement("button");
+      readButton.type = "button";
+      readButton.className = "read-aloud-button";
+      readButton.textContent = "🔊 Read aloud";
+      readButton.setAttribute("aria-label", "Read this RESOLVE AI response aloud");
+      readButton.setAttribute("aria-pressed", "false");
+      readButton.dataset.speaking = "false";
+      readButton.addEventListener("click", () => speakAssistantMessage(content, readButton));
+      bubble.append(readButton);
+    }
     host.append(bubble);
   });
   host.classList.remove("hidden");
