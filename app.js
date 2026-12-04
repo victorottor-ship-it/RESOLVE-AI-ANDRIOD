@@ -292,6 +292,48 @@ let currentReport = "";
 let currentCaseId = null;
 let currentMessages = [];
 
+/* Ask for microphone permission on app entry; browser permission must be requested by a user tap. */
+const microphoneDialog = $("microphonePermissionDialog");
+const microphoneStatus = $("microphonePermissionStatus");
+const allowMicrophoneButton = $("allowMicrophoneButton");
+const showMicrophonePermissionPrompt = async () => {
+  if (!microphoneDialog || !navigator.mediaDevices?.getUserMedia) return;
+  try {
+    if (navigator.permissions?.query) {
+      const permission = await navigator.permissions.query({ name: "microphone" });
+      if (permission.state === "granted") {
+        microphoneDialog.classList.add("hidden");
+        return;
+      }
+    }
+  } catch (_) {
+    // Some Android WebViews do not implement microphone permission queries.
+  }
+  microphoneDialog.classList.remove("hidden");
+};
+allowMicrophoneButton?.addEventListener("click", async () => {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    if (microphoneStatus) microphoneStatus.textContent = "Microphone access is unavailable in this app environment. Update the app or use a supported browser.";
+    return;
+  }
+  allowMicrophoneButton.disabled = true;
+  if (microphoneStatus) microphoneStatus.textContent = "Waiting for microphone permission…";
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach(track => track.stop());
+    microphoneDialog?.classList.add("hidden");
+    showMessage("appMessage", "Microphone access is enabled. Tap Voice to speak your message.");
+  } catch (error) {
+    const denied = error?.name === "NotAllowedError" || error?.name === "PermissionDeniedError";
+    if (microphoneStatus) microphoneStatus.textContent = denied
+      ? "Permission was not granted. Open your device app settings, allow Microphone for RESOLVE AI, then reopen the app."
+      : "The microphone could not be opened. Check your device settings and try again.";
+  } finally {
+    allowMicrophoneButton.disabled = false;
+  }
+});
+$("notNowMicrophoneButton")?.addEventListener("click", () => microphoneDialog?.classList.add("hidden"));
+
 function showMessage(id, message, error = false) {
   const element = $(id);
   element.textContent = message;
@@ -338,6 +380,7 @@ if (!configReady()) {
             if (user) {
               refreshProfile(user);
               renderConversationThread();
+              showMicrophonePermissionPrompt();
               loadHistory().catch(error => showMessage("appMessage", friendlyError(error), true));
             } else {
               currentCaseId = null; currentMessages = [];
