@@ -187,6 +187,17 @@
 
     <footer class="footer"><span>RESOLVE AI</span><span>Think clearly. Act with evidence.</span><span>AI suggestions should be checked before important decisions.</span></footer>
   </main>
+  <section id="microphonePermissionDialog" class="microphone-permission-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="microphonePermissionTitle" aria-describedby="microphonePermissionDescription">
+    <div class="microphone-permission-card">
+      <div class="microphone-permission-icon" aria-hidden="true">🎙️</div>
+      <span class="step-label">VOICE ACCESSIBILITY</span>
+      <h2 id="microphonePermissionTitle">Enable your microphone</h2>
+      <p id="microphonePermissionDescription">Allow microphone access to speak your messages instead of typing. You can also use voice input whenever you need it.</p>
+      <p id="microphonePermissionStatus" class="microphone-permission-status" role="status" aria-live="polite"></p>
+      <button id="allowMicrophoneButton" class="button primary full" type="button">Allow microphone</button>
+      <button id="notNowMicrophoneButton" class="microphone-later-button" type="button">Not now</button>
+    </div>
+  </section>
   <script type="module" src="./ota.js"></script>
   <script type="module" src="./app.js"></script>
 </body>
