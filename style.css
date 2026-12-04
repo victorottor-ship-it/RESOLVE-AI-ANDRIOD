@@ -439,3 +439,14 @@ body.chat-ui .footer{display:none!important}
   .voice-input-button{padding:8px 10px}
   .read-aloud-button{margin-left:0}
 }
+
+/* First-entry microphone permission prompt. */
+.microphone-permission-dialog{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;padding:22px;background:rgba(2,8,16,.78);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.microphone-permission-dialog.hidden{display:none!important}
+.microphone-permission-card{width:min(100%,390px);padding:25px 22px;border:1px solid #42647b;border-radius:22px;background:linear-gradient(155deg,#142d43,#091827);box-shadow:0 24px 80px #000b;text-align:center}
+.microphone-permission-icon{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 15px;border:1px solid #63e0d2;border-radius:18px;background:#18394b;font-size:27px}
+.microphone-permission-card h2{margin:10px 0;color:#f0f7ff;font:750 23px/1.25 Manrope,sans-serif}
+.microphone-permission-card p{color:#b3c7d8;font-size:13px;line-height:1.65}
+.microphone-permission-status{min-height:18px;color:#ffb7a8!important;font-size:11px!important}
+.microphone-later-button{margin-top:12px;padding:9px 18px;border:0;background:transparent;color:#a9c2d5;font:600 12px 'DM Sans',sans-serif}
+.microphone-permission-card button:disabled{opacity:.6;cursor:wait}
