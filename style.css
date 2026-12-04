@@ -423,3 +423,19 @@ body.chat-ui .conversation-thread{display:flex!important}
 body.chat-ui .conversation-thread.hidden{display:flex!important}
 body.chat-ui .composer{position:fixed!important}
 body.chat-ui .footer{display:none!important}
+
+
+/* Accessible voice input and AI read-aloud controls. */
+.voice-input-button,.read-aloud-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:38px;padding:8px 12px;border:1px solid #35536d;border-radius:11px;
+  background:#14283d;color:#dceaf7;font:700 12px 'DM Sans',sans-serif;cursor:pointer;
+}
+.voice-input-button:hover,.read-aloud-button:hover{border-color:#72d9d1;filter:brightness(1.08)}
+.voice-input-button.is-listening{border-color:#ff9b8f;background:#482a31;color:#fff}
+.read-aloud-button{align-self:flex-start;margin:9px 0 0 38px}
+.native-app .voice-input-button,.native-app .read-aloud-button{min-height:42px;font-size:12px}
+@media(max-width:560px){
+  .voice-input-button{padding:8px 10px}
+  .read-aloud-button{margin-left:0}
+}
